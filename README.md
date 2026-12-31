@@ -1,6 +1,8 @@
-# 点歌台 diangetai
+# 点歌台（diangetai-skill）
 
 点歌台支持启元 T1/Q1，可独立播放 QQ 音乐，也可由语音助手调用。指定歌手或歌名即可点歌，播放时长和可选舞蹈、表情、灯光联动使用技能自己的配置。
+
+源码仓库为 [diangetai-skill](https://github.com/huang-kai/diangetai-skill)。BotBuddy 中的技能名仍为 `diangetai`，已有安装可继续使用原配置和登录数据。
 
 当前准备包版本 **0.4.3**。业务程序不导入 BotBuddy，也不要求宿主传入 Context 或播放器。原厂 SDK、歌曲转码、播放生命周期与清理由技能自己管理。
 
@@ -114,7 +116,9 @@ python3 main.py --check
 python3 -m unittest discover -s tests -v
 ```
 
-每个播放进程在提交 RPC 前等待媒体状态订阅匹配；Humble 缺少 Python 匹配计数接口时使用同版公开 rcl 只读 API，不能取得匹配证据时不播放。测试使用模拟接口，不登录账号或控制机器人；新子进程的 DDS 匹配与取消终态仍需实机回归，模拟通过不能当作实机验收。由框架源码目录运行 `python3 src/botbuddy/tools/build_release.py --skill ../BotSkills/diangetai` 可打 RPK；包内携带 README 和 LICENSE，不含私有配置与登录态。
+每个播放进程在提交 RPC 前等待媒体状态订阅匹配。Humble 缺少 Python 匹配计数接口时使用同版公开 rcl 只读 API，不能取得匹配证据时不播放。测试使用模拟接口，不登录账号或控制机器人。新子进程的 DDS 匹配与取消终态仍需实机回归。
+
+将 `BotBuddy` 与 `diangetai-skill` 放在同一父目录下。在 `diangetai-skill` 根目录运行 `python3 ../BotBuddy/src/botbuddy/tools/build_release.py --skill . --output-dir dist` 生成 RPK。包内携带 README 和 LICENSE，不含私有配置与登录态。
 
 ## 开源协议
 
