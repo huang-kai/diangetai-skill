@@ -121,6 +121,24 @@ class DeviceIdentityTests(unittest.TestCase):
         self.assertEqual(client.search.search_by_type.await_count, 2)
         self.assertEqual(client.song.get_song_urls.await_count, 2)
 
+    def test_blank_slot_does_not_change_the_search_target(self):
+        client = self.client()
+        with patch.dict(os.environ, DIANGETAI_DATA=str(self.directory)), \
+                patch.object(self.module, 'load_credential', return_value=object()):
+            for artist, title, keyword in [(' 测试歌手 ', '　', '测试歌手'), ('　', ' 测试歌 ', '测试歌')]:
+                with self.subTest(artist=artist, title=title):
+                    song, _ = asyncio.run(self.module.select_song({'artist': artist, 'song': title}))
+                    self.assertIs(song, self.song)
+                    self.assertEqual(client.search.search_by_type.await_args.kwargs['keyword'], keyword)
+
+    def test_wrong_singer_stops_before_requesting_audio(self):
+        client = self.client()
+        with patch.dict(os.environ, DIANGETAI_DATA=str(self.directory)), \
+                patch.object(self.module, 'load_credential', return_value=object()):
+            with self.assertRaisesRegex(self.module.SkillError, '未找到指定歌手的这首歌'):
+                asyncio.run(self.module.select_song({'artist': '其他歌手', 'song': '测试歌'}))
+        client.song.get_song_urls.assert_not_awaited()
+
     def test_standalone_search_and_url_use_same_default_device(self):
         self.client()
         with patch.dict(os.environ, DIANGETAI_DATA=str(self.directory)), \

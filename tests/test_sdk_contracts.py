@@ -1,5 +1,6 @@
 """使用两份用户 SDK 的实际定义校验请求和响应层级，不安装 ROS。"""
 from pathlib import Path
+import tempfile
 from types import SimpleNamespace as Item
 import unittest
 from unittest.mock import Mock, patch
@@ -47,10 +48,12 @@ def message_type(name, definitions, cache):
 
 class SdkContractTests(unittest.TestCase):
     def test_both_sdk_request_headers_and_response_status_paths(self):
-        for directory, kind, stand in [('sdk_t1-v1.0.0.0', effects.MusicEffects, 201),
-                                       ('primebot-q1-sdk', effects.Q1MusicEffects, 1002)]:
+        for directory, previous, kind, stand in [('qyro-t1-sdk', 'sdk_t1-v1.0.0.0', effects.MusicEffects, 201),
+                                                  ('qyro-q1-sdk', 'primebot-q1-sdk', effects.Q1MusicEffects, 1002)]:
             with self.subTest(sdk=directory):
-                sdk = WORKSPACE / directory / 'aimdk_msgs'
+                sdk = WORKSPACE / 'sdk' / directory / 'aimdk_msgs'
+                if not sdk.exists():
+                    sdk = WORKSPACE / previous / 'aimdk_msgs'
                 if not sdk.exists():
                     self.skipTest('需要用户提供的两份 SDK 夹具')
                 definitions = {path.stem: path.read_text() for path in sdk.rglob('*.msg')}
@@ -59,8 +62,21 @@ class SdkContractTests(unittest.TestCase):
                 controller.music_playing = lambda: True
                 controller.last_control_at = -1
                 controller.types, controller.clients = {}, {}
+                if kind is effects.MusicEffects:
+                    temporary = tempfile.TemporaryDirectory()
+                    self.addCleanup(temporary.cleanup)
+                    controller.record = Path(temporary.name) / 'motion.json'
+                    controller.record.write_text('{}')
+                    controller.record.chmod(0o600)
+                    controller.select_posture(stand)
+                    controller.t1_task_id = None
+                    controller.t1_pending = False
+                    state = Item(is_fallen=False, is_moving=False, form_state=Item(current_form=2),
+                                 lift_state=Item(is_lifted=False), held_state=Item(is_held=False),
+                                 action_info=Item(switch_ready=True), task_info=Item(task_id=0))
+                    controller.on_mc(state)
                 names = ['GetMcAction', 'SetMcAction', 'SetMcMotion', 'LedStripCommand']
-                if directory == 'primebot-q1-sdk':
+                if kind is effects.Q1MusicEffects:
                     names.append('SetMcPresetMotion')
                 for name in names:
                     request, response = next(sdk.rglob(name + '.srv')).read_text().split('---', 1)
@@ -72,6 +88,8 @@ class SdkContractTests(unittest.TestCase):
                     reply = service.Response()
                     if hasattr(reply, 'response') and hasattr(reply.response, 'state'):
                         reply.response.state.value = 1
+                        if kind is effects.MusicEffects and name in ('SetMcAction', 'SetMcMotion'):
+                            reply.response.task_id = 200 + names.index(name)
                     client = Mock()
                     client.service_is_ready.return_value = True
                     client.call_async.return_value.done.return_value = True
@@ -79,12 +97,15 @@ class SdkContractTests(unittest.TestCase):
                     controller.clients[name] = client
                     # Real slot definitions reject an incorrect header nesting.
                     controller.rpc(name, controller.request(name))
+                    if kind is effects.MusicEffects and name in ('SetMcAction', 'SetMcMotion'):
+                        state.task_info.task_id = reply.response.task_id
+                        controller.on_mc(state)
                 controller.stand_action = stand
                 controller.set_stand()
                 sent = controller.clients['SetMcAction'].call_async.call_args.args[0]
                 self.assertEqual(sent.command.action.value, stand)
                 motion = controller.request('SetMcMotion')
                 self.assertEqual((motion.MIMIC_QY, motion.EXECUTION), (1, 2))
-                if directory == 'primebot-q1-sdk':
+                if kind is effects.Q1MusicEffects:
                     action = message_type('McAction', definitions, {})
                     self.assertEqual((action.BIPED_WALK_RUN, action.MIMIC), (1002, 1003))

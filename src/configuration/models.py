@@ -5,11 +5,13 @@ from ..support import SetupError, buddy_home, read_config
 
 
 def show_buddy_models(ui):
-    ui.info('语音点歌共用 BotBuddy 的 ASR、LLM、TTS；点歌台无需重复填写 Host 和 Key。')
+    ui.info('语音理解和播报由 BotBuddy 负责。点歌台只设置 QQ 音乐账号、播放时长和动作联动。')
     try:
         config = read_config(buddy_home() / 'cfg/config.yaml')
     except (SetupError, ValueError, OSError):
         ui.info('暂时无法读取 BotBuddy 模型配置；可运行 botbuddy onboard 查看或修改。')
+        return
+    if isinstance(config.get('voice'), dict):
         return
     for role in ('asr', 'llm', 'tts'):
         options = config.get(role, {})

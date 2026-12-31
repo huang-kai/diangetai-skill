@@ -213,7 +213,7 @@ async def select_song(intent):
             async with context as client:
                 try:
                     async def select():
-                        artist, title = intent['artist'], intent['song']
+                        artist, title = intent['artist'].strip(), intent['song'].strip()
                         songs = await search(SearchQuery(title or artist, 'song' if title else 'artist'), client=client)
                         if artist and title:
                             expected = ''.join(artist.split()).casefold()

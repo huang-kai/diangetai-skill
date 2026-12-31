@@ -31,6 +31,15 @@ class ModelSummaryTests(unittest.TestCase):
             self.assertIn(model, output)
         ui.ask.assert_not_called()
 
+    def test_voice_session_needs_no_separate_asr_llm_or_tts(self):
+        ui = Mock()
+        with patch.object(self.module, 'read_config', return_value={'voice': {'dialect': 'zh'}}):
+            self.module.show_buddy_models(ui)
+        output = str(ui.info.call_args_list)
+        self.assertIn('由 BotBuddy 负责', output)
+        self.assertNotIn('尚未配置', output)
+        ui.ask.assert_not_called()
+
     def test_missing_and_invalid_models_are_explained_without_blocking_setup(self):
         ui = Mock()
         with patch.object(self.module, 'read_config', return_value={'asr': {'model': '\x1bprivate-invalid'}}):

@@ -1,10 +1,10 @@
 # BotBuddy 中的点歌台
 
-本技能提供普通 CLI；Buddy 的可选适配位于宿主自己的 `cfg/skill-adapters.example.yaml`，用户可在 `~/.botbuddy/cfg/skill-adapters.yaml` 覆盖。`cfg/pkg.yaml` 仅为包信息，不注册 Python handler 或宿主函数。
+本技能在 [cfg/pkg.yaml](../cfg/pkg.yaml) 注册普通 CLI 动作 `play`。支持普通话意图的 BotBuddy 还会读取 [cfg/slots.yaml](../cfg/slots.yaml)。明确的单项请求可直接提交 `intent__diangetai__play`，复合请求仍由普通 Agent 规划，两个入口使用相同的预检与播放命令。
 
 ## 调用与配置
 
-语音点歌共用 BotBuddy 的 ASR、LLM、TTS；点歌台向导只读展示当前模型，不重复填写 Host/Key，也不复制模型配置或凭据。需要更换模型时运行 `botbuddy onboard`。独立 CLI 指定歌手/歌曲不依赖这些模型。
+BotBuddy 2.0 将整句录音交给 Omni 理解。点歌台不接管麦克风，不复制宿主的模型配置或凭据。独立 CLI 指定歌手或歌曲不依赖语音模型。
 
 宿主通过 `context` 读取真实保存的 `play_seconds`、`music_effects` 与姿态说明，使用稳定的配置、数据与运行目录。配置和登录运行独立 `configure`，不在语音业务中启动交互向导。
 
@@ -15,7 +15,7 @@ python3 main.py --config /path/config.yaml --data-dir /path/data --runtime-dir /
   play --artist 周杰伦 --song 晴天
 ```
 
-`check-play` 接收相同的歌手/歌名，校验配置和恢复状态，不取流或播放；模拟使用 `--simulate`。独立命令、参数和结果也可由其他宿主使用，不要求实现 Buddy API。
+`check-play` 去掉首尾空白后检查至少有一个目标，并检查配置和恢复状态，不搜索、不取流。两项都空时应在提交前追问。若仍提交，预检拒绝整批任务。正式 `play` 复用预检。指定歌名时先按标题查找，若还指定了歌手，候选演唱者必须匹配。没有匹配时说明原因，不自动换版本。
 
 ## 调度与结束
 

@@ -21,6 +21,22 @@ media = load_entry(ROOT, 'src/robot/native_media.py')
 support = load_entry(ROOT, 'src/support.py')
 
 
+class PlaySlotTests(unittest.TestCase):
+    def test_voice_slots_match_the_public_play_command(self):
+        pkg = support.read_config(ROOT / 'cfg/pkg.yaml', private=False)
+        slots = support.read_config(ROOT / 'cfg/slots.yaml', private=False)
+        self.assertEqual(slots['version'], 1)
+        self.assertTrue(slots.get('enabled', True))
+        self.assertEqual(set(slots['intents']), {'play'})
+        intent = slots['intents']['play']
+        self.assertEqual(set(intent['slots']), {'artist', 'song'})
+        fields = pkg['botbuddy']['cli']['actions']['play']['parameters']
+        self.assertEqual(set(fields), set(intent['slots']))
+        for name in fields:
+            self.assertEqual(fields[name], {'type': 'string', 'default': ''})
+            self.assertTrue(intent['slots'][name].strip())
+
+
 class RecoveryTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -154,6 +170,16 @@ class RecoveryTests(unittest.TestCase):
             self.assertEqual(p.record.exists(), outcome == 'timeout')
             if p.record.exists():
                 p.record.unlink()
+
+    def test_empty_target_is_rejected_by_preflight_and_play(self):
+        main = runpy.run_path(str(ROOT / 'main.py'))['main']
+        for command in ('check-play', 'play'):
+            with self.subTest(command=command), redirect_stdout(io.StringIO()) as output:
+                code = main(['--data-dir', str(self.runtime), command, '--artist=　', '--song= ', '--simulate'])
+                self.assertEqual(code, 1)
+                result = json.loads(output.getvalue())
+                self.assertEqual(result['message'], '请提供歌手或歌名')
+                self.assertTrue(result['resources_released'])
 
     def test_check_play_rejects_pending_recovery_before_execution(self):
         namespace = runpy.run_path(str(ROOT / 'main.py'))

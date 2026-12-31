@@ -2,7 +2,7 @@
 
 点歌台支持启元 T1/Q1，可独立播放 QQ 音乐，也可由语音助手调用。指定歌手或歌名即可点歌，播放时长和可选舞蹈、表情、灯光联动使用技能自己的配置。
 
-当前准备包版本 **0.4.3**。业务程序不导入 BotBuddy，也不要求宿主传入 Context 或播放器。原厂 SDK、歌曲转码、播放生命周期与清理由技能自己管理。
+当前准备包版本 **0.4.4**。业务程序不导入 BotBuddy，也不要求宿主传入 Context 或播放器。原厂 SDK、歌曲转码、播放生命周期与清理由技能自己管理。
 
 ## 独立安装与配置
 
@@ -94,14 +94,13 @@ python3 main.py --runtime-dir /path/runtime recover
 
 ## 接入 BotBuddy
 
-本版本配套 BotBuddy 1.3.1。框架声明的点歌台兼容范围为 `>=0.4.0, <0.5.0`，推荐 `0.4.3`；后续以目标框架的 `release.json` 为准。首次安装技能：
+按目标框架的 `release.json` 核对兼容范围。首次安装使用下面的命令，已有版本在退出语音会话后使用 `botbuddy skill install --replace ./diangetai-0.4.4.rpk`。替换前记录原启用状态，完成向导后核对账号、时长、联动和启用状态。
 
 ```bash
-botbuddy skill install ./diangetai-0.4.3.rpk
-botbuddy skill configure diangetai
+botbuddy skill install ./diangetai-0.4.4.rpk
 ```
 
-宿主适配定义在 Buddy 自己的配置中，将参数、资源、期限、预检和恢复命令映射到本技能已有 CLI。技能的 `cfg/pkg.yaml` 只保留包信息，不声明 Buddy Python 入口。详细分工见 [宿主接入说明](references/buddy.md)。
+[cfg/pkg.yaml](cfg/pkg.yaml) 注册 `play`、预检和恢复命令。[cfg/slots.yaml](cfg/slots.yaml) 给支持普通话槽位的 BotBuddy 2.0 提供歌手和歌名说明。重启普通话语音会话后，可以说“放一首周杰伦的歌”“播放歌曲晴天”或“播放周杰伦的晴天”。缺目标时先追问。其他语言、文字和复合任务使用普通 Agent。业务校验始终由点歌台负责，详见[宿主接入说明](references/buddy.md)。
 
 已有托管安装时，先退出语音会话，再用 `botbuddy update --check` 检查，使用 `botbuddy update` 更新框架并保留仍兼容的已安装技能；原配置、QQ 登录、设备身份和启用状态保持。旧框架 1.0.0 尚无更新命令，首次须在原安装板解压新框架包并运行 `source ./scripts/install.sh`。外部源码目录由用户自行更新，更新器只检查和提示。旧点歌台 0.3.0 不能继续使用新版 Buddy 的 CLI 适配；独立使用本技能不要求安装 Buddy。
 
@@ -114,7 +113,9 @@ python3 main.py --check
 python3 -m unittest discover -s tests -v
 ```
 
-每个播放进程在提交 RPC 前等待媒体状态订阅匹配；Humble 缺少 Python 匹配计数接口时使用同版公开 rcl 只读 API，不能取得匹配证据时不播放。测试使用模拟接口，不登录账号或控制机器人；新子进程的 DDS 匹配与取消终态仍需实机回归，模拟通过不能当作实机验收。由框架源码目录运行 `python3 src/botbuddy/tools/build_release.py --skill ../BotSkills/diangetai` 可打 RPK；包内携带 README 和 LICENSE，不含私有配置与登录态。
+每个播放进程在提交 RPC 前等待媒体状态订阅匹配。Humble 缺少 Python 匹配计数接口时使用同版公开 rcl 只读 API，不能取得匹配证据时不播放。测试使用模拟接口，不登录账号或控制机器人。新子进程的 DDS 匹配与取消终态仍需实机回归。
+
+在独立点歌台仓库根目录运行 `python3 ../BotBuddy/src/botbuddy/tools/build_release.py --skill . --output-dir dist` 可打 RPK。包内携带两份动作和槽位声明、README 和 LICENSE，不含私有配置与登录态。
 
 ## 开源协议
 
